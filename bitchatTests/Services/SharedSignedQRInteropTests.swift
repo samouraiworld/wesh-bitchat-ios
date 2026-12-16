@@ -125,4 +125,31 @@ final class SharedSignedQRInteropTests: XCTestCase {
             )
         }
     }
+
+    /// ADR-0005 M1 cross-repo fixture lock: guarantees the five immutable shared
+    /// JSON fixtures stay byte-identical across iOS, Android, and the Rust core
+    /// canonical vector manifest (`tests/vectors/v1/SHA256SUMS`).
+    func test_sharedCrossRepoFixtureManifestSHA256() throws {
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle(for: Self.self)
+        #endif
+        let expected: [(name: String, subdir: String, sha256: String)] = [
+            ("wesh-signed-qr-v1", "Services/Fixtures", "6480dc11b6895a2b71645809fb63dc5fc3fb0fcc674d4f959f473cd4834bd925"),
+            ("wesh-signed-qr-v1-npub", "Services/Fixtures", "17f84f1b4b386d13f4c56a453015a0140d902219bc667bef3cf577917e318160"),
+            ("wesh-signed-qr-v1-npub-proof", "Services/Fixtures", "36cf41f303c29bd9773ff20129728ca0336f87eede0be7c39dbca20d89c7b33e"),
+            ("wesh-display-name-v1", "Pave/Fixtures", "70fcfe3831f4d7b41e9d6b3bb44edf0220adf52be732a7f212dfab8fa98f32e8"),
+            ("wesh-nostr-embedded-v1", "Nostr/Fixtures", "05e300f3188207cc9b8d57491fdf9913773a7deb184e82f3f2c3f72892b02b39")
+        ]
+        for entry in expected {
+            let url = try XCTUnwrap(
+                bundle.url(forResource: entry.name, withExtension: "json")
+                    ?? bundle.url(forResource: entry.name, withExtension: "json", subdirectory: entry.subdir),
+                "Missing shared fixture \(entry.name).json"
+            )
+            let digest = Data(SHA256.hash(data: try Data(contentsOf: url))).hexEncodedString()
+            XCTAssertEqual(digest, entry.sha256, "Shared fixture \(entry.name).json drifted from M1 manifest")
+        }
+    }
 }
